@@ -29,6 +29,10 @@ public:
 
 	virtual bool	ShouldSavePhysics() { return true; }
 
+#if defined( HL2_EPISODIC ) && defined( _WIN64 )
+	void OnRestore() override;
+#endif
+
 protected:
 	
 	CAI_BasePhysicsFlyingBot();

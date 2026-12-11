@@ -306,6 +306,31 @@ bool CAI_BasePhysicsFlyingBot::CreateVPhysics( void )
 	return true;
 }
 
+#if defined( HL2_EPISODIC ) && defined( _WIN64 )
+void CAI_BasePhysicsFlyingBot::OnRestore()
+{
+	BaseClass::OnRestore();
+
+	IPhysicsObject *pBody = VPhysicsGetObject();
+	if ( !pBody || !IsAlive() || GetMoveType() != MOVETYPE_VPHYSICS )
+		return;
+
+	// The restored flight controller may have no attached body.
+	if ( !m_pMotionController )
+		m_pMotionController = physenv->CreateMotionController( this );
+
+	if ( !m_pMotionController || m_pMotionController->CountObjects() != 0 )
+		return;
+
+	m_pMotionController->SetEventHandler( this );
+	m_pMotionController->AttachObject( pBody, true );
+	pBody->Wake();
+
+	DevMsg( "Physics flyer %s: reattached flight controller after restore.\n",
+			GetDebugName() );
+}
+#endif
+
 //-----------------------------------------------------------------------------
 // Purpose: 
 // Input  : *pTarget - 
