@@ -851,6 +851,36 @@ float CServerGameDLL::GetTickInterval( void ) const
 	return tickinterval;
 }
 
+#ifdef HL2_EPISODIC
+static void UpdateLocalStringCommandQuota( bool bLocalSinglePlayer )
+{
+	static const int nSinglePlayerQuota = 512;
+	static int s_nPreviousQuota = 0;
+	static bool s_bQuotaRaised = false;
+
+	ConVarRef quota( "sv_quota_stringcmdspersecond", true );
+	if ( !quota.IsValid() )
+		return;
+
+	if ( !bLocalSinglePlayer )
+	{
+		// Restore the previous quota only if our value is still active.
+		if ( s_bQuotaRaised && quota.GetInt() == nSinglePlayerQuota )
+			quota.SetValue( s_nPreviousQuota );
+
+		s_bQuotaRaised = false;
+		return;
+	}
+
+	if ( quota.GetInt() < nSinglePlayerQuota )
+	{
+		s_nPreviousQuota = quota.GetInt();
+		s_bQuotaRaised = true;
+		quota.SetValue( nSinglePlayerQuota );
+	}
+}
+#endif
+
 // This is called when a new game is started. (restart, map)
 bool CServerGameDLL::GameInit( void )
 {
@@ -872,6 +902,9 @@ bool CServerGameDLL::GameInit( void )
 // NOT on level transitions within a game
 void CServerGameDLL::GameShutdown( void )
 {
+#ifdef HL2_EPISODIC
+	UpdateLocalStringCommandQuota( false );
+#endif
 	ResetGlobalState();
 }
 
@@ -957,6 +990,11 @@ float g_flServerCurTime = 0.0f;
 bool CServerGameDLL::LevelInit( const char *pMapName, char const *pMapEntities, char const *pOldLevel, char const *pLandmarkName, bool loadGame, bool background )
 {
 	VPROF("CServerGameDLL::LevelInit");
+
+#ifdef HL2_EPISODIC
+	UpdateLocalStringCommandQuota( !background && gpGlobals->maxClients == 1 
+		&& !engine->IsDedicatedServer() );
+#endif
 
 	g_flServerCurTime = gpGlobals->curtime;
 
