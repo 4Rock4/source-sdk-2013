@@ -40,7 +40,11 @@ public:
 				NULL, 
 				NULL,
 				pKeyDatamap,
+#ifndef HL2_EPISODIC
 				sizeof(KEY_TYPE),
+#else
+				sizeof(typename UTLMAP::KeyType_t),
+#endif
 			},
 			
 			{
@@ -53,7 +57,11 @@ public:
 				NULL, 
 				NULL,
 				pFieldDatamap,
+#ifndef HL2_EPISODIC
 				sizeof(FIELD_TYPE),
+#else
+				sizeof(typename UTLMAP::ElemType_t),
+#endif
 			}
 		};
 		
@@ -106,7 +114,11 @@ public:
 				NULL, 
 				NULL,
 				pKeyDatamap,
+#ifndef HL2_EPISODIC
 				sizeof(KEY_TYPE),
+#else
+				sizeof(typename UTLMAP::KeyType_t),
+#endif
 			},
 			
 			{
@@ -119,7 +131,11 @@ public:
 				NULL, 
 				NULL,
 				pFieldDatamap,
+#ifndef HL2_EPISODIC
 				sizeof(FIELD_TYPE),
+#else
+				sizeof(typename UTLMAP::ElemType_t),
+#endif
 			}
 		};
 		

@@ -23,11 +23,18 @@ BEGIN_DATADESC( CAI_TrackPather )
 	DEFINE_FIELD( m_vecDesiredPosition,		FIELD_POSITION_VECTOR ),
 	DEFINE_FIELD( m_vecGoalOrientation,		FIELD_VECTOR ),
 
+#ifdef HL2_EPISODIC
+	DEFINE_FIELD( m_pCurrentPathTarget,		FIELD_EHANDLE ),
+	DEFINE_FIELD( m_pDestPathTarget,		FIELD_EHANDLE ),
+	DEFINE_FIELD( m_pLastPathTarget,		FIELD_EHANDLE ),
+	DEFINE_FIELD( m_pTargetNearestPath,		FIELD_EHANDLE ),
+#else
 	DEFINE_FIELD( m_pCurrentPathTarget,		FIELD_CLASSPTR ),
 	DEFINE_FIELD( m_pDestPathTarget,		FIELD_CLASSPTR ),
 	DEFINE_FIELD( m_pLastPathTarget,		FIELD_CLASSPTR ),
 	DEFINE_FIELD( m_pTargetNearestPath,		FIELD_CLASSPTR ),
-	
+#endif
+
 	DEFINE_FIELD( m_strCurrentPathName,		FIELD_STRING ),
 	DEFINE_FIELD( m_strDestPathName,		FIELD_STRING ),
 	DEFINE_FIELD( m_strLastPathName,		FIELD_STRING ),
