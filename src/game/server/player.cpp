@@ -3190,7 +3190,11 @@ void CBasePlayer::RunNullCommand( void )
 	float flOldFrametime = gpGlobals->frametime;
 	float flOldCurtime = gpGlobals->curtime;
 
-	pl.fixangle = FIXANGLE_NONE;
+	// Keep an absolute view correction pending for the real player.
+	if ( pl.fixangle != FIXANGLE_ABSOLUTE || IsHLTV() || IsReplay() )
+	{
+		pl.fixangle = FIXANGLE_NONE;
+	}
 
 	if ( IsReplay() )
 	{
