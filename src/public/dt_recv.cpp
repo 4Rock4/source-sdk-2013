@@ -276,6 +276,15 @@ RecvProp RecvPropDataTable(
 	ret.SetDataTableProxyFn( varProxy );
 	ret.SetDataTable( pTable );
 
+	// TF2 uses bit 17 to mark collapsible client datatables.
+	// Server-side SPROP_COLLAPSIBLE uses a different bit.
+	const int nRecvPropCollapsible = ( 1 << 17 );
+
+	if ( varProxy == DataTableRecvProxy_StaticDataTable && offset == 0 )
+	{
+		ret.m_Flags |= nRecvPropCollapsible;
+	}
+
 	return ret;
 }
 
