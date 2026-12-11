@@ -25,6 +25,7 @@ $Project "Server (Episodic)"
 	{
 		$File	"ai_eventresponse.cpp"
 		$File	"ai_eventresponse.h"
+		$File	"$SRCDIR\game\shared\episodic\episodic_legacy_physrestore.h"
 		$File	"ai_relationship.cpp"
 		$File	"base_gameinterface.cpp"
 		$File	"basegrenade_concussion.cpp"

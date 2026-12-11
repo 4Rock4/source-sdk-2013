@@ -26,6 +26,8 @@ $Project "Client (Episodic)"
 		$File	"hud_chat.cpp"
 		$File	"c_team_objectiveresource.cpp"
 		$File	"c_team_objectiveresource.h"
+		$File	"episodic\episodic_localtransfer_fix.h"
+		$File	"$SRCDIR\game\shared\episodic\episodic_legacy_physrestore.h"
 
 		$Folder	"HL2 DLL"
 		{
