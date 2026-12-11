@@ -343,21 +343,88 @@ void CNPC_Barnacle::Activate( void )
 	if ( HasSpawnFlags( SF_BARNACLE_AMBUSH ) )
 		return;
 
-	// Create our tongue tips
+#if defined( HL2_EPISODIC ) && defined( PLATFORM_64BITS )
+	const bool bRestoring =
+		gpGlobals->eLoadType == MapLoad_LoadGame ||
+		gpGlobals->eLoadType == MapLoad_Transition;
+
+	// Rebuild the missing spring using the restored tongue entities.
+	if ( bRestoring && m_hTongueTip && !m_hTongueTip->m_pSpring )
+	{
+		if ( !m_hTongueRoot ||
+			 !m_hTongueRoot->VPhysicsGetObject() ||
+			 !m_hTongueTip->VPhysicsGetObject() ||
+			 !m_hTongueTip->CreateSpring( m_hTongueRoot.Get() ) ||
+			 !m_hTongueTip->m_pSpring )
+		{
+			Warning(
+				"Barnacle %s: could not rebuild tongue spring after restore.\n",
+				GetDebugName() );
+			return;
+		}
+
+		if ( m_bSwallowingPrey )
+			m_hTongueTip->m_pSpring->SetSpringConstant( 0 );
+
+		UpdateTongue();
+
+		Msg(
+			"Barnacle %s: rebuilt tongue spring after restore.\n",
+			GetDebugName() );
+	}
+
+	// Restore collision exclusions for the existing prey.
+	if ( bRestoring && m_hTongueTip )
+	{
+		if ( m_hRagdoll &&
+			 m_hRagdoll->GetMoveParent() == m_hTongueTip.Get() )
+		{
+			PhysDisableEntityCollisions( this, m_hRagdoll.Get() );
+
+			PhysDisableEntityCollisions(
+				m_hTongueTip.Get(), m_hRagdoll.Get() );
+
+			if ( m_bSwallowingPrey )
+			{
+				PhysDisableEntityCollisions(
+					m_hRagdoll->VPhysicsGetObject(),
+					g_PhysWorldObject );
+			}
+		}
+		else if ( IsEnemyAPlayer() || IsEnemyAPhysicsObject() )
+		{
+			PhysDisableEntityCollisions( this, GetEnemy() );
+		}
+	}
+#endif
+
 	if ( !m_hTongueRoot )
 	{
 		DropTongue();
 	}
+#if defined( HL2_EPISODIC ) && defined( PLATFORM_64BITS )
+	else if ( GetEnemy() && !m_pConstraint && ( IsEnemyAPlayer() || 
+		( bRestoring && IsEnemyAPhysicsObject() && ( m_bLiftingPrey || m_bSwallowingBomb ) ) ) )
+#else
 	else if ( GetEnemy() && IsEnemyAPlayer() && !m_pConstraint )
+#endif
 	{
-		IPhysicsObject *pPlayerPhys = GetEnemy()->VPhysicsGetObject();
-		IPhysicsObject *pTonguePhys = m_hTongueTip->VPhysicsGetObject();
+		// Rebuild the missing fixed constraint.
+		IPhysicsObject *pPreyPhys = GetEnemy()->VPhysicsGetObject();
+
+		IPhysicsObject *pTonguePhys = m_hTongueTip
+			? m_hTongueTip->VPhysicsGetObject()
+			: NULL;
+
+		if ( !pPreyPhys || !pTonguePhys )
+			return;
 
 		constraint_fixedparams_t fixed;
 		fixed.Defaults();
-		fixed.InitWithCurrentObjectState( pTonguePhys, pPlayerPhys );
+		fixed.InitWithCurrentObjectState( pTonguePhys, pPreyPhys );
 		fixed.constraint.Defaults();
-		m_pConstraint = physenv->CreateFixedConstraint( pTonguePhys, pPlayerPhys, NULL, fixed );
+
+		m_pConstraint = physenv->CreateFixedConstraint( pTonguePhys, pPreyPhys, NULL, fixed );
 	}
 }
 
@@ -442,6 +509,11 @@ void CNPC_Barnacle::BarnacleThink ( void )
 	float flLength;
 
  	SetNextThink( gpGlobals->curtime + 0.1f );
+
+#if defined( HL2_EPISODIC ) && defined( PLATFORM_64BITS )
+	if ( m_hTongueTip && !m_hTongueTip->m_pSpring )
+		return;
+#endif
 
 	UpdateTongue();
 
@@ -1970,6 +2042,11 @@ void CNPC_Barnacle::UpdateTongue( void )
 {
 	if ( m_hTongueTip == NULL )
 		return;
+
+#if defined( HL2_EPISODIC ) && defined( PLATFORM_64BITS )
+	if ( !m_hTongueTip->m_pSpring )
+		return;
+#endif
 
 	// Set the spring's length to that of the tongue's extension
 
