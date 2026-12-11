@@ -6,6 +6,8 @@ Contains the game code for Half-Life 2, HL2: DM and TF2.
 
 **Now including Team Fortress 2! ✨**
 
+For HL2/Episodic build and launch instructions, see [README_EPISODIC.md](README_EPISODIC.md).
+
 ## Build instructions
 
 Clone the repository using the following command:
