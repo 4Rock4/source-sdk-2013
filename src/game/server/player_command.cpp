@@ -334,7 +334,15 @@ void CPlayerMove::RunCommand ( CBasePlayer *player, CUserCmd *ucmd, IMoveHelper 
 	}
 
 	const float playerCurTime = player->m_nTickBase * TICK_INTERVAL;
+
+#ifdef HL2_EPISODIC
+	// During pause, the movement step time is zero.
+	// Normal command processing continues,
+	// but movement and gravity time do not elapse.
+	const float playerFrameTime = player->m_bGamePaused ? 0.0f : TICK_INTERVAL;
+#else
 	const float playerFrameTime = TICK_INTERVAL;
+#endif
 
 	StartCommand( player, ucmd );
 
