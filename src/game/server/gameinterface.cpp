@@ -992,7 +992,7 @@ bool CServerGameDLL::LevelInit( const char *pMapName, char const *pMapEntities, 
 	VPROF("CServerGameDLL::LevelInit");
 
 #ifdef HL2_EPISODIC
-	UpdateLocalStringCommandQuota( !background && gpGlobals->maxClients == 1 
+	UpdateLocalStringCommandQuota( !background && gpGlobals->maxClients == 1
 		&& !engine->IsDedicatedServer() );
 #endif
 

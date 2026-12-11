@@ -403,7 +403,7 @@ void CNPC_Barnacle::Activate( void )
 		DropTongue();
 	}
 #if defined( HL2_EPISODIC ) && defined( PLATFORM_64BITS )
-	else if ( GetEnemy() && !m_pConstraint && ( IsEnemyAPlayer() || 
+	else if ( GetEnemy() && !m_pConstraint && ( IsEnemyAPlayer() ||
 		( bRestoring && IsEnemyAPhysicsObject() && ( m_bLiftingPrey || m_bSwallowingBomb ) ) ) )
 #else
 	else if ( GetEnemy() && IsEnemyAPlayer() && !m_pConstraint )
