@@ -2460,6 +2460,22 @@ void CFuncTankGun::Fire( int bulletCount, const Vector &barrelEnd, const Vector 
 	info.m_pAdditionalIgnoreEnt = GetParent();
 
 #ifdef HL2_EPISODIC
+	if ( m_iAmmoType == -1 && !*STRING( m_iszAmmoType ) )
+	{
+		switch ( m_bulletType )
+		{
+		case TANK_BULLET_SMALL:
+			m_iAmmoType = GetAmmoDef()->Index( "Pistol" );
+			break;
+		case TANK_BULLET_MEDIUM:
+			m_iAmmoType = GetAmmoDef()->Index( "SMG1" );
+			break;
+		case TANK_BULLET_LARGE:
+			m_iAmmoType = GetAmmoDef()->Index( "AR2" );
+			break;
+		}
+	}
+
 	if ( m_iAmmoType != -1 )
 	{
 		for ( i = 0; i < bulletCount; i++ )
