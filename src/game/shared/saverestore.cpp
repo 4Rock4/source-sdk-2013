@@ -23,6 +23,9 @@
 #include "interval.h"
 #include "vphysics/object_hash.h"
 #include "datacache/imdlcache.h"
+#if defined( HL2_EPISODIC ) && defined( _WIN64 )
+#include "episodic/episodic_legacy_physrestore.h"
+#endif
 #include "tier0/vprof.h"
 
 #if !defined( CLIENT_DLL )
@@ -46,6 +49,20 @@ void AddRestoredEntity( C_BaseEntity *pEntity );
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
+
+#if defined( HL2_EPISODIC ) && defined( _WIN64 )
+void *EpisodicGetWorldPhysicsRestoreId( void *pSavedWorld )
+{
+	if ( !EpisodicLegacyVPhysicsModule() )
+		return pSavedWorld;
+
+	const uintp nSavedId =
+		reinterpret_cast<uintp>( pSavedWorld );
+
+	return reinterpret_cast<void *>( nSavedId & 0xFFFFFFFFu );
+}
+#endif
+
 
 #define MAX_ENTITYARRAY 1024
 #define ZERO_TIME ((FLT_MAX*-0.5))
@@ -784,7 +801,16 @@ bool CSave::WriteBasicField( const char *pname, void *pData, datamap_t *pRootMap
 				((char *)pData) - pField->fieldOffset[ TD_OFFSET_NORMAL ],
 				pField
 			};
-			pField->pSaveRestoreOps->Save( fieldInfo, this );
+#if defined( HL2_EPISODIC ) && defined( _WIN64 ) && !defined( CLIENT_DLL )
+			if ( EpisodicIsLegacyPhysicsObjectListField( pField ) )
+			{
+				EpisodicSavePhysicsObjectList( fieldInfo, this);
+			}
+			else
+#endif
+			{
+				pField->pSaveRestoreOps->Save( fieldInfo, this );
+			}
 			
 			EndBlock();
 			break;
@@ -1460,7 +1486,26 @@ void CRestore::ReadBasicField( const SaveRestoreRecordHeader_t &header, void *pD
 				pField
 			};
 			
-			pField->pSaveRestoreOps->Restore( fieldInfo, this );
+#if defined( HL2_EPISODIC ) && defined( _WIN64 ) && !defined( CLIENT_DLL )
+			if ( EpisodicIsLegacyPhysicsObjectListField( pField ) )
+			{
+				EpisodicRestorePhysicsObjectList( fieldInfo, this, static_cast<CSaveRestoreData*>(m_pData), header.size);
+			}
+			else if (EpisodicIsLegacyVehicleWheelField( pField, header.size ) )
+			{
+				uint64 nPackedWheels[4];
+
+				ReadData( reinterpret_cast<char*>( nPackedWheels ), sizeof( nPackedWheels ), header.size);
+
+				CEpisodicLegacyWheelRestore restore( static_cast<CSaveRestoreData*>( m_pData ), nPackedWheels );
+
+				pField->pSaveRestoreOps->Restore( fieldInfo, &restore );
+			}
+			else
+#endif
+			{
+				pField->pSaveRestoreOps->Restore( fieldInfo, this );
+			}
 			
 			Assert( posNextField >= GetReadPos() );
 			SetReadPos( posNextField );
@@ -1773,6 +1818,15 @@ int CRestore::ReadShort( short *pValue, int nElems, int nBytesAvailable )
 
 int CRestore::ReadInt( int *pValue, int nElems, int nBytesAvailable )
 {
+#if defined( HL2_EPISODIC ) && defined( _WIN64 )
+	if ( nElems == 1 && nBytesAvailable == 0 &&
+		 EpisodicIsNativeVPhysicsIdRead( _ReturnAddress() ) )
+	{
+		// These native callers provide an eight-byte ID slot.
+		pValue[1] = 0;
+	}
+#endif
+
 	return ReadSimple( pValue, nElems, nBytesAvailable );
 }
 

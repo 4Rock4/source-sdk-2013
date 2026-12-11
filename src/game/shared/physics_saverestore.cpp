@@ -43,7 +43,11 @@ struct PhysBlockHeader_t
 BEGIN_SIMPLE_DATADESC( PhysBlockHeader_t )
 	DEFINE_FIELD( nSaved,	FIELD_INTEGER ),
 	// NOTE: We want to save the actual address here for remapping, so use an integer
-	DEFINE_FIELD( pWorldObject, FIELD_INTEGER ),	
+#if defined( HL2_EPISODIC ) && defined( PLATFORM_64BITS )
+	DEFINE_ARRAY( pWorldObject, FIELD_CHARACTER, sizeof( IPhysicsObject* ) ),
+#else
+	DEFINE_FIELD( pWorldObject, FIELD_INTEGER ),
+#endif
 END_DATADESC()
 
 #if defined(_STATIC_LINKED) && defined(CLIENT_DLL)
@@ -235,6 +239,12 @@ public:
 				params.recreatedObjectCount = 1;
 				params.recreatedObjectList[0].pNewObject = g_PhysWorldObject;
 				params.recreatedObjectList[0].pOldObject = m_blockHeader.pWorldObject;
+#if defined( HL2_EPISODIC ) && defined( _WIN64 )
+				extern void *EpisodicGetWorldPhysicsRestoreId( void *pSavedWorld );
+
+				params.recreatedObjectList[0].pOldObject =
+				EpisodicGetWorldPhysicsRestoreId( m_blockHeader.pWorldObject );
+#endif
 				physenv->PreRestore( params );
 			}
 
