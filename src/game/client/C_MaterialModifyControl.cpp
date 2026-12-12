@@ -42,10 +42,11 @@ struct materialanimcommands_t
 	float flFrameRate;
 };
 
+// StartFloatLerp accepts fractional values; keep them as floats end to end.
 struct materialfloatlerpcommands_t
 {
-	int flStartValue;
-	int flEndValue;
+	float flStartValue;
+	float flEndValue;
 	float flTransitionTime;
 };
 
@@ -81,10 +82,6 @@ public:
 	// FloatLerp usage
 	void	GetFloatLerpCommands( materialfloatlerpcommands_t *pCommands );
 
-	void	SetAnimationStartTime( float flTime )
-	{
-		m_flAnimationStartTime = flTime;
-	}
 	float	GetAnimationStartTime( void ) const
 	{
 		return m_flAnimationStartTime;
@@ -135,6 +132,7 @@ IMPLEMENT_CLIENTCLASS_DT(C_MaterialModifyControl, DT_MaterialModifyControl, CMat
 	RecvPropFloat( RECVINFO(m_flFloatLerpTransitionTime) ),
 	RecvPropInt( RECVINFO(m_bFloatLerpWrap) ),
 	RecvPropInt( RECVINFO(m_nModifyMode) ),
+	RecvPropTime( RECVINFO(m_flAnimationStartTime) ),
 END_RECV_TABLE()
 
 //------------------------------------------------------------------------------
@@ -144,6 +142,8 @@ C_MaterialModifyControl::C_MaterialModifyControl()
 {
 	m_pMaterial = NULL;
 	m_bOldAnimCommandsSemaphore = false;
+	m_bHasNewAnimationCommands = false;
+	m_flAnimationStartTime = 0.0f;
 }
 
 //-----------------------------------------------------------------------------
@@ -161,6 +161,7 @@ void C_MaterialModifyControl::OnPreDataChanged( DataUpdateType_t updateType )
 //------------------------------------------------------------------------------
 void C_MaterialModifyControl::OnDataChanged( DataUpdateType_t updateType )
 {
+	BaseClass::OnDataChanged( updateType );
 	if( updateType == DATA_UPDATE_CREATED )
 	{
 		m_pMaterial = materials->FindMaterial( m_szMaterialName, TEXTURE_GROUP_OTHER );
@@ -226,6 +227,8 @@ private:
 	void AnimationWrapped( void* pArg );
 
 	IMaterial	*m_pMaterial;
+	IMaterial	*m_pAliasMaterial;
+	bool ControlsMaterial( C_MaterialModifyControl *pControl ) const;
 	
 	// texture animation stuff
 	int			m_iFrameStart;
@@ -236,8 +239,8 @@ private:
 
 	// float lerp stuff
 	IMaterialVar *m_pMaterialVar;
-	int			m_flStartValue;
-	int			m_flEndValue;
+	float		m_flStartValue;
+	float		m_flEndValue;
 	float		m_flStartTime;
 	float		m_flTransitionTime;
 };
@@ -260,6 +263,16 @@ bool CMaterialModifyProxy::Init( IMaterial *pMaterial, KeyValues *pKeyValues )
 {
 	// set var stuff
 	m_pMaterial = pMaterial;
+	m_pAliasMaterial = NULL;
+
+	// A separate material variant can still accept the original map inputs.
+	const char *pAlias = pKeyValues->GetString( "materialAlias", "" );
+	if ( pAlias[0] )
+	{
+		IMaterial *pAliasMaterial = materials->FindMaterial( pAlias, TEXTURE_GROUP_OTHER );
+		if ( !pAliasMaterial->IsErrorMaterial() )
+			m_pAliasMaterial = pAliasMaterial;
+	}
 
 	// float lerp stuff
 	m_flStartValue = MATERIAL_MODIFY_ANIMATION_UNSET;
@@ -295,7 +308,7 @@ void CMaterialModifyProxy::OnBind( void *pEntity )
 			{
 				numChildren++;
 				C_MaterialModifyControl *pControl = dynamic_cast<C_MaterialModifyControl*>( pChild );
-				if ( !pControl )
+				if ( !ControlsMaterial( pControl ) )
 					continue;
 
 				if( debug_materialmodifycontrol_client.GetBool() )
@@ -335,6 +348,15 @@ void CMaterialModifyProxy::OnBind( void *pEntity )
 	}
 }
 
+bool CMaterialModifyProxy::ControlsMaterial( C_MaterialModifyControl *pControl ) const
+{
+	if ( !pControl )
+		return false;
+
+	IMaterial *pTarget = pControl->GetMaterial();
+	return pTarget == m_pMaterial || ( m_pAliasMaterial && pTarget == m_pAliasMaterial );
+}
+
 IMaterial *CMaterialModifyProxy::GetMaterial()
 {
 	return m_pMaterial;
@@ -345,18 +367,11 @@ IMaterial *CMaterialModifyProxy::GetMaterial()
 //-----------------------------------------------------------------------------
 void CMaterialModifyProxy::OnBindSetVar( C_MaterialModifyControl *pControl )
 {
-	IMaterial *pMaterial = pControl->GetMaterial();
-	if( !pMaterial )
-	{
-		Assert( 0 );
+	if ( !ControlsMaterial( pControl ) )
 		return;
-	}
 
-	if ( pMaterial != m_pMaterial )
-	{
-//		Warning( "\t%s!=%s\n", pMaterial->GetName(), m_pMaterial->GetName() );
-		return;
-	}
+	// Write to the bound variant, never to the alias shared by other actors.
+	IMaterial *pMaterial = m_pMaterial;
 
 	bool bFound;
 	IMaterialVar *pMaterialVar = pMaterial->FindVar( pControl->GetMaterialVariableName(), &bFound, false );
@@ -542,14 +557,11 @@ void CMaterialModifyProxy::AnimationWrapped( void* pArg )
 //-----------------------------------------------------------------------------
 void CMaterialModifyProxy::OnBindFloatLerp( C_MaterialModifyControl *pControl )
 {
-	if ( !pControl )
+	if ( !ControlsMaterial( pControl ) )
 		return;
 
-	if ( pControl->HasNewAnimationCommands() )
-	{
-		pControl->SetAnimationStartTime( gpGlobals->curtime );
-		pControl->ClearAnimationCommands();
-	}
+	// The command starts on the server, not when this material first becomes
+	// visible. FIELD_TIME also keeps the transition correct after save/restore.
 
 	// Read the data from the modify entity
 	materialfloatlerpcommands_t sCommands;
@@ -642,7 +654,7 @@ void CMaterialModifyAnimatedProxy::OnBind( void *pEntity )
 			for ( C_BaseEntity *pChild = pBaseEntity->FirstMoveChild(); pChild; pChild = pChild->NextMovePeer() )
 			{
 				C_MaterialModifyControl *pControl = dynamic_cast<C_MaterialModifyControl*>( pChild );
-				if ( !pControl )
+				if ( !pControl || pControl->GetMaterial() != m_pMaterial )
 					continue;
 
 				if ( !pControl->HasNewAnimationCommands() )
