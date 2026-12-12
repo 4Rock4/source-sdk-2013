@@ -1780,6 +1780,9 @@ void CHL2_Player::SetupVisibility( CBaseEntity *pViewEntity, unsigned char *pvs,
 			if ( pPointCamera )
 			{
 				pPointCamera->SetActive( true );
+				// Monitor visibility clears this bit before the intro adds its view.
+				// Send the camera too, so the client follows its moving parents.
+				pPointCamera->TransmitToPlayer( entindex(), true );
 			}
 			engine->AddOriginToPVS( vecOrigin );
 		}

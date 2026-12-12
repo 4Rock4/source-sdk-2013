@@ -68,16 +68,16 @@ IMPLEMENT_CLIENTCLASS_DT( C_ScriptIntro, DT_ScriptIntro, CScriptIntro )
 	RecvPropVector( RECVINFO( m_vecCameraViewAngles ) ),
 	RecvPropInt( RECVINFO( m_iBlendMode ) ),
 	RecvPropInt( RECVINFO( m_iNextBlendMode ) ),
-	RecvPropFloat( RECVINFO( m_flNextBlendTime ) ),
-	RecvPropFloat( RECVINFO( m_flBlendStartTime ) ),
+	RecvPropTime( RECVINFO( m_flNextBlendTime ) ),
+	RecvPropTime( RECVINFO( m_flBlendStartTime ) ),
 	RecvPropBool( RECVINFO( m_bActive ) ),
 	
 	// Fov & fov blends 
 	RecvPropInt( RECVINFO( m_iFOV ) ),
 	RecvPropInt( RECVINFO( m_iNextFOV ) ),
 	RecvPropInt( RECVINFO( m_iStartFOV ) ),
-	RecvPropFloat( RECVINFO( m_flNextFOVBlendTime ) ),
-	RecvPropFloat( RECVINFO( m_flFOVBlendStartTime ) ),
+	RecvPropTime( RECVINFO( m_flNextFOVBlendTime ) ),
+	RecvPropTime( RECVINFO( m_flFOVBlendStartTime ) ),
 	RecvPropBool( RECVINFO( m_bAlternateFOV ) ),
 
 	// Fades
@@ -108,6 +108,11 @@ C_ScriptIntro::C_ScriptIntro( void )
 	m_hCameraEntity = NULL;
 	m_iPrevFOV = 0;
 	m_iStartFOV = 0;
+	m_iFOV = 0;
+	m_iNextFOV = 0;
+	m_flNextFOVBlendTime = 0.0f;
+	m_flFOVBlendStartTime = 0.0f;
+	m_bAlternateFOV = false;
 
 	g_pIntroData = NULL;
 
@@ -299,8 +304,9 @@ extern float ScriptInfo_CalculateFOV( float flFOVBlendStartTime, float flNextFOV
 //-----------------------------------------------------------------------------
 void C_ScriptIntro::CalculateFOV( void )
 {
-	// We're past our blending time so we're at our target
-	if ( m_flNextFOVBlendTime >= gpGlobals->curtime )
+	// With no blend, zero means use the main view's FOV. In particular, do
+	// not evaluate an unstarted spline at time zero and produce a NaN.
+	if ( m_flNextFOVBlendTime > m_flFOVBlendStartTime && m_flNextFOVBlendTime >= gpGlobals->curtime )
 	{
 		// Calculate where we're at
 		m_IntroData.m_playerViewFOV = ScriptInfo_CalculateFOV( m_flFOVBlendStartTime, m_flNextFOVBlendTime, m_iStartFOV, m_iNextFOV, m_bAlternateFOV );

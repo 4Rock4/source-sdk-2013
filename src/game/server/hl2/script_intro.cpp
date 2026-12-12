@@ -68,17 +68,18 @@ IMPLEMENT_SERVERCLASS_ST( CScriptIntro, DT_ScriptIntro )
 	SendPropVector(SENDINFO(m_vecCameraViewAngles), -1, SPROP_COORD),
 	SendPropInt( SENDINFO( m_iBlendMode ), 5 ),
 	SendPropInt( SENDINFO( m_iNextBlendMode ), 5 ),
-	SendPropFloat( SENDINFO( m_flNextBlendTime ), 10 ),
-	SendPropFloat( SENDINFO( m_flBlendStartTime ), 10 ),
+	SendPropTime( SENDINFO( m_flNextBlendTime ) ),
+	SendPropTime( SENDINFO( m_flBlendStartTime ) ),
 	SendPropBool( SENDINFO( m_bActive ) ),
 
 
+	// Preserve sub-second timing and long-running/save-restored scene clocks.
 	// Fov & fov blends
 	SendPropInt( SENDINFO( m_iFOV ), 9 ),
 	SendPropInt( SENDINFO( m_iNextFOV ), 9 ),
 	SendPropInt( SENDINFO( m_iStartFOV ), 9 ),
-	SendPropFloat( SENDINFO( m_flNextFOVBlendTime ), 10 ),
-	SendPropFloat( SENDINFO( m_flFOVBlendStartTime ), 10 ),
+	SendPropTime( SENDINFO( m_flNextFOVBlendTime ) ),
+	SendPropTime( SENDINFO( m_flFOVBlendStartTime ) ),
 
 	SendPropBool( SENDINFO( m_bAlternateFOV ) ),
 
