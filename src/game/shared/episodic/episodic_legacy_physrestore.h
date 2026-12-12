@@ -43,6 +43,8 @@ static const byte *EpisodicLegacyVPhysicsModule( const EpisodicLegacyVPhysicsBui
 		{ 0x6B01F351, 0x166000, { 0x310D0, 0x3126C }, 0x124E10, 0x124E18, 0x3060F, 0x30769 },
 		// TF2 public, build 27300961.
 		{ 0x6B16275E, 0x145000, { 0x31D80, 0x31F1C }, 0x122E10, 0x122E18, 0x312BF, 0x31419 },
+		// TF2 public, build 27330496.
+		{ 0x6B1C58E5, 0x145000, { 0x31D20, 0x31EBC }, 0x122E10, 0x122E18, 0x3125F, 0x313B9 },
 	};
 
 	// Both native call sites read one int into storage for a 64-bit object ID.
