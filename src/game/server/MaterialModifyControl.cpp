@@ -6,6 +6,13 @@
 
 #include "cbase.h"
 
+#ifdef HL2_EPISODIC
+#include "baseanimating.h"
+#include "engine/ivmodelinfo.h"
+#include "tier1/KeyValues.h"
+#include "studio.h"
+#endif
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -36,6 +43,7 @@ public:
 	CMaterialModifyControl();
 
 	void Spawn( void );
+	void Activate( void );
 	bool KeyValue( const char *szKeyName, const char *szValue );
 	int UpdateTransmitState();
 	int ShouldTransmit( const CCheckTransmitInfo *pInfo );
@@ -51,6 +59,8 @@ public:
 	DECLARE_DATADESC();
 
 private:
+	void ApplyModelSkin( void );
+
 	CNetworkString( m_szMaterialName, MATERIAL_MODIFY_STRING_SIZE );
 	CNetworkString( m_szMaterialVar, MATERIAL_MODIFY_STRING_SIZE );
 	CNetworkString( m_szMaterialVarValue, MATERIAL_MODIFY_STRING_SIZE );
@@ -63,6 +73,7 @@ private:
 	CNetworkVar( float, m_flFloatLerpEndValue );
 	CNetworkVar( float, m_flFloatLerpTransitionTime );
 	CNetworkVar( int, m_nModifyMode );
+	CNetworkVar( float, m_flAnimationStartTime );
 };
 
 LINK_ENTITY_TO_CLASS(material_modify_control, CMaterialModifyControl);
@@ -81,6 +92,7 @@ BEGIN_DATADESC( CMaterialModifyControl )
 	DEFINE_FIELD( m_flFloatLerpEndValue, FIELD_FLOAT ),
 	DEFINE_FIELD( m_flFloatLerpTransitionTime, FIELD_FLOAT ),
 	DEFINE_FIELD( m_nModifyMode, FIELD_INTEGER ),
+	DEFINE_FIELD( m_flAnimationStartTime, FIELD_TIME ),
 	// Inputs.
 	DEFINE_INPUTFUNC( FIELD_STRING, "SetMaterialVar", SetMaterialVar ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "SetMaterialVarToCurrentTime", SetMaterialVarToCurrentTime ),
@@ -101,6 +113,7 @@ IMPLEMENT_SERVERCLASS_ST(CMaterialModifyControl, DT_MaterialModifyControl)
 	SendPropFloat( SENDINFO(m_flFloatLerpEndValue), 0, SPROP_NOSCALE ),
 	SendPropFloat( SENDINFO(m_flFloatLerpTransitionTime), 0, SPROP_NOSCALE ),
 	SendPropInt( SENDINFO(m_nModifyMode), 2, SPROP_UNSIGNED ),
+	SendPropTime( SENDINFO(m_flAnimationStartTime) ),
 END_SEND_TABLE()
 
 //-----------------------------------------------------------------------------
@@ -111,6 +124,7 @@ CMaterialModifyControl::CMaterialModifyControl()
 	m_iFrameStart = MATERIAL_MODIFY_ANIMATION_UNSET;
 	m_iFrameEnd = MATERIAL_MODIFY_ANIMATION_UNSET;
 	m_nModifyMode = MATERIAL_MODIFY_MODE_NONE;
+	m_flAnimationStartTime = 0.0f;
 }
 
 //------------------------------------------------------------------------------
@@ -120,6 +134,54 @@ void CMaterialModifyControl::Spawn( void )
 {
 	Precache();
 	SetSolid( SOLID_NONE );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Select an optional model skin for a map's material controls. This
+// lets one model provide both its normal materials and an older scene effect.
+// Models without this metadata keep the skin chosen by the map or NPC.
+//-----------------------------------------------------------------------------
+void CMaterialModifyControl::Activate( void )
+{
+	BaseClass::Activate();
+	ApplyModelSkin();
+}
+
+void CMaterialModifyControl::ApplyModelSkin( void )
+{
+#ifdef HL2_EPISODIC
+	CBaseEntity *pParent = GetMoveParent();
+	CBaseAnimating *pAnimating = pParent ? pParent->GetBaseAnimating() : NULL;
+	if ( !pAnimating || !pAnimating->GetModel() )
+		return;
+
+	const char *pModelData = modelinfo->GetModelKeyValueText( pAnimating->GetModel() );
+	if ( !pModelData || !pModelData[0] )
+		return;
+
+	KeyValues *pKeys = new KeyValues( "model" );
+	if ( pKeys->LoadFromBuffer( modelinfo->GetModelName( pAnimating->GetModel() ), pModelData ) )
+	{
+		KeyValues *pSkins = pKeys->FindKey( "material_modify_skin" );
+		char szMaterial[MATERIAL_MODIFY_STRING_SIZE];
+		Q_StripExtension( m_szMaterialName.Get(), szMaterial, sizeof( szMaterial ) );
+		Q_FixSlashes( szMaterial, '/' );
+
+		for ( KeyValues *pSkin = pSkins ? pSkins->GetFirstSubKey() : NULL; pSkin; pSkin = pSkin->GetNextKey() )
+		{
+			if ( Q_stricmp( pSkin->GetString( "material", "" ), szMaterial ) ||
+				 Q_stricmp( pSkin->GetString( "variable", "" ), m_szMaterialVar.Get() ) )
+				continue;
+
+			studiohdr_t *pStudioHdr = modelinfo->GetStudiomodel( pAnimating->GetModel() );
+			const int nSkin = pSkin->GetInt( "skin", -1 );
+			if ( pStudioHdr && nSkin >= 0 && nSkin < pStudioHdr->numskinfamilies )
+				pAnimating->SetSkin( nSkin );
+			break;
+		}
+	}
+	pKeys->deleteThis();
+#endif
 }
 
 //------------------------------------------------------------------------------
@@ -171,6 +233,7 @@ int CMaterialModifyControl::ShouldTransmit( const CCheckTransmitInfo *pInfo )
 //-----------------------------------------------------------------------------
 void CMaterialModifyControl::SetMaterialVar( inputdata_t &inputdata )
 {
+	ApplyModelSkin();
 	//if( debug_materialmodifycontrol.GetBool() && Q_stristr( GetDebugName(), "alyx" ) )
 	//{
 		//DevMsg( 1, "CMaterialModifyControl::SetMaterialVar %s %s %s=\"%s\"\n", 
@@ -185,6 +248,7 @@ void CMaterialModifyControl::SetMaterialVar( inputdata_t &inputdata )
 //-----------------------------------------------------------------------------
 void CMaterialModifyControl::SetMaterialVarToCurrentTime( inputdata_t &inputdata )
 {
+	ApplyModelSkin();
 	char temp[32];
 	Q_snprintf( temp, 32, "%f", gpGlobals->curtime );
 	Q_strncpy( m_szMaterialVarValue.GetForModify(), temp, MATERIAL_MODIFY_STRING_SIZE );
@@ -196,6 +260,7 @@ void CMaterialModifyControl::SetMaterialVarToCurrentTime( inputdata_t &inputdata
 //-----------------------------------------------------------------------------
 void CMaterialModifyControl::InputStartAnimSequence( inputdata_t &inputdata )
 {
+	ApplyModelSkin();
 	char parseString[255];
 	Q_strncpy(parseString, inputdata.value.String(), sizeof(parseString));
 
@@ -225,6 +290,8 @@ void CMaterialModifyControl::InputStartAnimSequence( inputdata_t &inputdata )
 					m_iFrameEnd = iFrameEnd;
 					m_flFramerate = flFramerate;
 					m_bWrap = bWrap;
+					// Record the command time alongside its parameters.
+					m_flAnimationStartTime = gpGlobals->curtime;
 					m_nModifyMode = MATERIAL_MODIFY_MODE_ANIM_SEQUENCE;
 					m_bNewAnimCommandsSemaphore = !m_bNewAnimCommandsSemaphore;
 					return;
@@ -241,6 +308,7 @@ void CMaterialModifyControl::InputStartAnimSequence( inputdata_t &inputdata )
 //-----------------------------------------------------------------------------
 void CMaterialModifyControl::InputStartFloatLerp( inputdata_t &inputdata )
 {
+	ApplyModelSkin();
 	char parseString[255];
 	Q_strncpy(parseString, inputdata.value.String(), sizeof(parseString));
 
@@ -277,6 +345,8 @@ void CMaterialModifyControl::InputStartFloatLerp( inputdata_t &inputdata )
 					m_flFloatLerpStartValue = flStartValue;
 					m_flFloatLerpEndValue = flEndValue;
 					m_flFloatLerpTransitionTime = flTransitionTime;
+					// Record the command time alongside its parameters.
+					m_flAnimationStartTime = gpGlobals->curtime;
 					m_nModifyMode = MATERIAL_MODIFY_MODE_FLOAT_LERP;
 					m_bNewAnimCommandsSemaphore = !m_bNewAnimCommandsSemaphore;
 					return;
