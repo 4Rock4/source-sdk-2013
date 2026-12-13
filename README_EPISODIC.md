@@ -2,9 +2,9 @@
 
 This branch contains selected game-code fixes and compatibility workarounds for HL2/Episodic single-player mods on Windows x64. It is not a complete single-player fix pack. GameUI and broader `hl2_expansion` work are maintained separately.
 
-**The fixes have been tested in an HL2/Episodic mod on both Source SDK Base 2013 Multiplayer x64 and the TF2 x64 engine base.** TF2 here means using its engine binaries to run the HL2/Episodic mod.
+**The fixes target HL2/Episodic mods on Source SDK Base 2013 Multiplayer x64 and the TF2 x64 engine base.** TF2 here means using its engine binaries to run the HL2/Episodic mod.
 
-The fixes were ported from a locally tested Episodic codebase. Final build and runtime validation of this fork are currently in progress.
+The earlier fix set was tested on both engine bases. The updated VPhysics reference adapter has passed manual save/load testing on `sdk_vehicles` and episode campaign maps in the clean test codebase. Validation of the corresponding fork build and separate regression testing on both engine bases remain in progress.
 
 ## Requirements
 
@@ -19,7 +19,7 @@ Check that the content paths referenced by [gameinfo.txt](game/mod_episodic/game
 
 ## Build
 
-Run `src/createallprojects.bat`, open the generated `src/everything.sln`, and build **Client (Episodic)** and **Server (Episodic)** with their dependencies in **Release | win64**. The DLLs are copied to `game/mod_episodic/bin/x64`.
+Run `src/createallprojects.bat`, open the generated `src/everything.sln`, and build **Client (Episodic)** and **Server (Episodic)** with their dependencies in **Release | x64**. The DLLs are copied to `game/mod_episodic/bin/x64`.
 
 **Each mod author generates the project files locally.** Generated `.sln`, `.vcxproj`, build outputs, and personal IDE settings are not published. Regenerate the projects after changing VPC scripts.
 
@@ -64,15 +64,25 @@ For Visual Studio debugging, use the same executable, working directory, absolut
 
 The included chapter configurations currently launch `sdk_vehicles` as a test map. You can also enter `map sdk_vehicles` in the console. Original HL2 and episode maps depend on the installed game content and configured search paths.
 
-## Supported binary profiles
+## Compatibility
+
+### VPhysics reference adapter
+
+With `-episodic_fix_physrestore`, the mod assigns its own 32-bit IDs to physics objects and remaps references to the newly restored objects. Wheel arrays and motion-controller object lists are serialized through this adapter; ordinary values and material indices retain their native serializers.
+
+Fields are recognized by the physics interface type, datamap class, field name, field type, and element count. The adapter does not select VPhysics profiles by build number, DLL timestamp, or fixed code addresses. Routine rebuilds that preserve the native serialization contract should therefore not require new address profiles.
+
+Compatibility still depends on the expected field schema, root-ID serialization order, and internal container layout. Changes to those parts may require adaptation. Rubikon support and save compatibility between different physics backends have not been established by these tests.
+
+### SDK LocalTransfer workaround
+
+LocalTransfer remains a separate, build-specific correction:
 
 | Component | Tested Steam build |
 |---|---|
 | SDK LocalTransfer workaround | Source SDK Base 2013 Multiplayer `17413218`, Windows x64 |
-| Legacy VPhysics adapter | Source SDK Base 2013 Multiplayer `17413218`, Windows x64 |
-| Legacy VPhysics adapter | Team Fortress 2 `26937511`, Windows x64 |
 
-The build-specific paths validate relevant binary identifiers and instruction bytes before enabling their behavior. Other versions and future engine updates require separate verification.
+It validates the engine binary identifiers and expected instruction bytes before applying its in-memory correction. Other engine versions require separate verification. Removing VPhysics address profiles does not remove this LocalTransfer dependency.
 
 ## Included changes
 
@@ -80,8 +90,10 @@ The build-specific paths validate relevant binary identifiers and instruction by
 - **Pause movement:** use a zero timestep for paused Episodic movement, retaining the existing enabled-noclip exception.
 - **Level-transition disconnects:** raise the local single-player string-command quota to `512` and restore its previous value when the session ends, if the workaround's value is still active. This addresses `TooManyCommands`; the source of the command burst has not been diagnosed.
 - **SDK LocalTransfer:** apply the supported engine correction in process memory when explicitly enabled.
-- **VPhysics save/restore:** adapt affected legacy object-ID reads, world-object mapping, wheel records, and physics object lists.
+- **VPhysics save/restore:** use game-owned reference IDs and remapping for world/object references, wheel arrays, and motion-controller object lists. Validate field schemas and stream/block bounds while retaining native serialization for other values.
 - **Barnacle restore:** reconstruct missing tongue/prey physics relationships and guard updates when the tongue spring is absent.
+- **Physics flyers:** reattach the restored body to an empty motion controller and restore its event handler.
+- **TF2 receive-table compatibility:** align eligible client baseclass collapsible flags with the server tables.
 - **Field metadata:** correct `CUtlMap` element sizes, x64 task-failure record width, path-target handle types, and world physics object record width.
 - **Legacy turrets:** map old numerical `bullet` types to named ammunition when no ammunition name is supplied.
 
@@ -89,13 +101,20 @@ The build-specific paths validate relevant binary identifiers and instruction by
 
 The relevant engine and VPhysics implementation source is not part of the public SDK. Game-code defects can be fixed directly, while problems inside those closed components require an upstream correction or a mod-side workaround.
 
-The compatibility paths are opt-in and limited to recognized binaries. The LocalTransfer correction changes process memory, leaving `engine.dll` on disk unchanged. The VPhysics adapter operates through the mod's save/restore integration and does not replace `vphysics.dll`.
+The compatibility paths are opt-in. LocalTransfer is limited to recognized engine binaries and changes process memory, leaving `engine.dll` on disk unchanged. The VPhysics adapter operates through the mod's save/restore integration, validates the serialization schema, and does not modify or replace `vphysics.dll`.
 
 This is a practical solution under those constraints. An upstream correction from Valve remains the preferred long-term solution.
 
 ## Save compatibility and testing
 
-Use fresh saves created with the rebuilt DLLs for validation. Older saves may already contain incomplete physics data; recovery is not guaranteed. New physics-list records should not be assumed readable by unmodified game DLLs.
+The adapter distinguishes versions of the **physics save block**, not versions of the entire game save:
+
+- **Version 6:** new saves made with the adapter enabled use game-owned reference IDs. Loading requires this adapter and `-episodic_fix_physrestore`; unmodified DLLs and the previous profile-based adapter do not support this physics format.
+- **Version 5:** the adapter retains a legacy reader. It can recover only references actually written into the old save. Missing IDs cannot be reconstructed, and collisions between truncated legacy IDs are rejected.
+
+Use fresh saves created with the rebuilt DLLs for validation. Keep older test saves separately when checking legacy recovery. The adapter rejects unsupported custom schemas, invalid references, and reads beyond the available buffer or current block with a fatal diagnostic.
+
+Development validation includes standalone C++ tests of reference remapping, legacy recovery, schema checks, and read bounds using memory streams. These checks do not replace native-engine testing.
 
 Run these checks separately on each supported engine base:
 
@@ -105,13 +124,16 @@ Run these checks separately on each supported engine base:
 4. Save and load with an airboat or jeep and representative physics objects present.
 5. Save and load while a Barnacle is holding prey, checking its tongue and holding behavior.
 6. Perform a level transition and check for a string-command-quota disconnect.
-7. Save again and check for the previously reported field-type warnings.
+7. Save and load with scanners and other motion-controller objects, checking their movement and attachment.
+8. Save again and check for the previously reported field-type warnings.
 
 Record the engine build, options, map, and results. Compilation alone does not verify runtime or save compatibility.
 
 ## Troubleshooting
 
-- **Unsupported binary reported:** compare the engine version with the supported profiles; the build checks intentionally decline unknown layouts.
+- **Unsupported LocalTransfer binary:** compare the SDK engine version with the LocalTransfer profile above; its binary checks decline unknown layouts.
+- **Unsupported physics schema or reference error:** include the complete diagnostic, engine build, map, and whether it occurred during saving or loading. Reported class/field names identify the native schema that needs investigation.
+- **Save requires `-episodic_fix_physrestore`:** use matching client/server DLLs containing the new adapter and enable the option when loading a version 6 physics block.
 - **Mod DLL fails to load:** check the x64 executable, both rebuilt DLLs, and the absolute `-game` path.
 - **Missing resources:** inspect the `path` console output and the installed content referenced by `gameinfo.txt`.
 - **Post-build copy fails:** close the running mod and rebuild the affected project.
