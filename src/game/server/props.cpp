@@ -1902,7 +1902,6 @@ void CDynamicProp::Spawn( )
 		SetClassname("prop_dynamic");
 	}
 
-#ifdef HL2_EPISODIC
 	// Models shared by several campaigns may need a named initial pose on
 	// prop_dynamic while keeping sequence zero for scripted NPCs and old saves.
 	if ( m_iszDefaultAnim == NULL_STRING && !m_bRandomAnimator )
@@ -1918,7 +1917,6 @@ void CDynamicProp::Spawn( )
 		}
 		pKeys->deleteThis();
 	}
-#endif
 
 	AddFlag( FL_STATICPROP );
 

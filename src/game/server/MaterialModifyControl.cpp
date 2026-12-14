@@ -6,12 +6,10 @@
 
 #include "cbase.h"
 
-#ifdef HL2_EPISODIC
 #include "baseanimating.h"
 #include "engine/ivmodelinfo.h"
 #include "tier1/KeyValues.h"
 #include "studio.h"
-#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -149,7 +147,6 @@ void CMaterialModifyControl::Activate( void )
 
 void CMaterialModifyControl::ApplyModelSkin( void )
 {
-#ifdef HL2_EPISODIC
 	CBaseEntity *pParent = GetMoveParent();
 	CBaseAnimating *pAnimating = pParent ? pParent->GetBaseAnimating() : NULL;
 	if ( !pAnimating || !pAnimating->GetModel() )
@@ -181,7 +178,6 @@ void CMaterialModifyControl::ApplyModelSkin( void )
 		}
 	}
 	pKeys->deleteThis();
-#endif
 }
 
 //------------------------------------------------------------------------------
