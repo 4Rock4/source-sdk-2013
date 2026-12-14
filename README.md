@@ -1,5 +1,7 @@
 # Source SDK 2013
 
+For this branch's HL2/Episodic fixes and Rubikon test status, see [General single-player fixes](README_GENERAL_SINGLEPLAYER.md).
+
 Source code for Source SDK 2013.
 
 Contains the game code for Half-Life 2, HL2: DM and TF2.
